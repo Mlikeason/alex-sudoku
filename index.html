@@ -4,6 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Alex Sudoku</title>
+    <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="icon-32.png">
+    <link rel="icon" type="image/png" sizes="180x180" href="icon-180.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Alex Sudoku">
+    <meta name="theme-color" content="#6347FF">
     <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
     <style>
         :root {
@@ -58,10 +65,34 @@
         }
         select:active { transform: translateY(4px); box-shadow: 0 0 0 var(--grid-line); }
 
-        .timer {
-            font-size: clamp(16px, 4vw, 18px); font-weight: 800; color: var(--primary-color);
-            background: #EEECFF; padding: 8px 14px; border-radius: 14px;
+        /* New Game button (header right) */
+        .btn-newgame {
+            font-family: 'Nunito', sans-serif;
+            padding: 8px 18px;
+            font-size: clamp(14px, 4vw, 16px);
+            font-weight: 800;
+            color: white;
+            background-color: var(--primary-color);
+            border: 2px solid var(--primary-color);
+            border-radius: 12px;
+            box-shadow: 0 4px 0 var(--primary-shadow);
+            cursor: pointer;
+            transition: transform 0.08s, box-shadow 0.08s;
+        }
+        .btn-newgame:active { transform: translateY(4px); box-shadow: 0 0 0 var(--primary-shadow); }
+
+        /* Big timer display (bottom) */
+        .timer-display {
+            width: 100%;
+            font-size: clamp(28px, 9vw, 38px);
+            font-weight: 900;
+            color: var(--primary-color);
+            background: #EEECFF;
+            padding: 14px 20px;
+            border-radius: 16px;
             font-variant-numeric: tabular-nums;
+            text-align: center;
+            letter-spacing: 1px;
         }
 
         /* 1-9 Tracker */
@@ -94,16 +125,53 @@
         .btn-notes.on { background: #2ECC71; color: white; border: 2px solid #2ECC71; box-shadow: 0 4px 0 #27AE60; transform: translateY(2px); }
 
         /* Responsive Board Structure */
-        .sudoku-board {
-            display: grid; 
-            grid-template-columns: repeat(9, 1fr); /* Responsive columns */
-            grid-template-rows: repeat(9, 1fr);    /* Responsive rows */
-            gap: 1px; background-color: var(--grid-line);
-            border: 3px solid var(--grid-thick); border-radius: 10px; margin-bottom: 20px; 
-            overflow: hidden;
-            width: 100%; 
-            aspect-ratio: 1 / 1; /* Keep it perfectly square on any screen */
+        .board-wrapper {
+            position: relative;
+            width: 100%;
             max-width: 450px;
+            margin-bottom: 20px;
+        }
+        .sudoku-board {
+            display: grid;
+            grid-template-columns: repeat(9, 1fr);
+            grid-template-rows: repeat(9, 1fr);
+            gap: 1px; background-color: var(--grid-line);
+            border: 3px solid var(--grid-thick); border-radius: 10px;
+            overflow: hidden;
+            width: 100%;
+            aspect-ratio: 1 / 1;
+        }
+
+        /* Win overlay (centered on top of board) */
+        .win-overlay {
+            position: absolute; inset: 0;
+            background: rgba(255, 255, 255, 0.93);
+            -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+            border-radius: 10px;
+            display: none;
+            flex-direction: column;
+            align-items: center; justify-content: center;
+            gap: 18px;
+            padding: 20px;
+            z-index: 10;
+            animation: winFadeIn 0.35s ease-out;
+        }
+        .win-overlay.show { display: flex; }
+        @keyframes winFadeIn {
+            from { opacity: 0; transform: scale(0.92); }
+            to   { opacity: 1; transform: scale(1); }
+        }
+        .win-message {
+            font-size: clamp(20px, 6vw, 28px);
+            font-weight: 900;
+            color: var(--completed-num);
+            text-align: center;
+            line-height: 1.3;
+        }
+        .win-overlay .btn-primary {
+            width: auto;
+            min-width: 160px;
+            padding: 14px 32px;
         }
 
         .cell-wrapper {
@@ -159,7 +227,6 @@
             background-color: var(--primary-color); box-shadow: 0 6px 0 var(--primary-shadow); transition: all 0.1s;
         }
         button.btn-primary:active { transform: translateY(6px); box-shadow: 0 0 0 var(--primary-shadow); }
-        #message { font-size: clamp(16px, 4.5vw, 18px); font-weight: 900; height: 24px; margin-top: 15px; text-align: center; }
 
         /* On-screen Numpad */
         .numpad {
@@ -194,8 +261,6 @@
     </style>
 </head>
 <body>
-
-    <h1>Alex Sudoku</h1>
     
     <div class="game-container">
         <div class="header-controls">
@@ -204,7 +269,7 @@
                 <option value="medium" selected>🦊 Medium</option>
                 <option value="hard">🦉 Hard</option>
             </select>
-            <div class="timer" id="timer">00:00</div>
+            <button class="btn-newgame" onclick="initGame()">New Game</button>
         </div>
 
         <div class="tracker-container" id="tracker-container"></div>
@@ -215,12 +280,17 @@
             </button>
         </div>
 
-        <div class="sudoku-board" id="board"></div>
+        <div class="board-wrapper">
+            <div class="sudoku-board" id="board"></div>
+            <div class="win-overlay" id="win-overlay">
+                <div class="win-message" id="win-message"></div>
+                <button class="btn-primary" onclick="initGame()">Next Game</button>
+            </div>
+        </div>
 
         <div class="numpad" id="numpad"></div>
 
-        <button class="btn-primary" onclick="initGame()">New Game</button>
-        <div id="message"></div>
+        <div class="timer-display" id="timer">00:00</div>
     </div>
 
     <div class="leaderboard-container">
@@ -234,7 +304,8 @@
 
     <script>
         const boardElement = document.getElementById('board');
-        const messageElement = document.getElementById('message');
+        const winOverlay = document.getElementById('win-overlay');
+        const winMessageElement = document.getElementById('win-message');
         const timerElement = document.getElementById('timer');
         const trackerContainer = document.getElementById('tracker-container');
         const toolbar = document.getElementById('toolbar');
@@ -442,16 +513,16 @@
             if (totalCorrect === 81 && !gameWon) {
                 gameWon = true; stopTimer();
                 clearSelection();
-                messageElement.textContent = `🎉 Solved in ${formatTime(secondsElapsed)}!`;
-                messageElement.style.color = 'var(--completed-num)';
+                winMessageElement.textContent = `🎉 Solved in ${formatTime(secondsElapsed)}!`;
+                winOverlay.classList.add('show');
                 saveRecord(document.getElementById('difficulty').value, secondsElapsed);
-            } else if (!gameWon) {
-                messageElement.textContent = '';
             }
         }
 
         function initGame() {
-            gameWon = false; messageElement.textContent = ''; boardElement.innerHTML = '';
+            gameWon = false;
+            winOverlay.classList.remove('show');
+            boardElement.innerHTML = '';
             clearSelection();
             const difficulty = document.getElementById('difficulty').value;
             let cellsToRemove = diffSettings[difficulty];
