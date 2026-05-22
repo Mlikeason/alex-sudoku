@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Alex Sudoku</title>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #6347FF;       
+            --primary-shadow: #4B33D4;      
+            --bg-color: #F7F7F8;            
+            --surface-color: #FFFFFF;       
+            --text-main: #3C3C3C;           
+            --text-light: #AFAFAF;          
+            --grid-line: #DFE5EB;           
+            --grid-thick: #BCC6D0;          
+            --error-bg: #FFDFE0;            
+            --error-text: #FF4B4B;          
+            --completed-bg: #EAF4FF;        
+            --completed-num: #007AFF;       
+        }
+
+        /* Base & Reset */
+        * { box-sizing: border-box; }
+        
+        body {
+            font-family: 'Nunito', sans-serif;
+            display: flex; flex-direction: column; align-items: center;
+            background-color: var(--bg-color);
+            margin: 0; padding: 20px 10px; /* Reduced padding for mobile */
+            color: var(--text-main); user-select: none;
+            -webkit-tap-highlight-color: transparent; /* Remove blue tap highlight on mobile */
+        }
+
+        h1 { margin-top: 0; font-weight: 900; font-size: clamp(24px, 8vw, 32px); letter-spacing: 1px; color: #2C3E50;}
+
+        .game-container {
+            display: flex; flex-direction: column; align-items: center;
+            background: var(--surface-color); 
+            padding: clamp(15px, 4vw, 25px);
+            border-radius: 20px; border: 2px solid #E5E5E5;
+            box-shadow: 0 8px 0 #E5E5E5; margin-bottom: 25px;
+            width: 100%; max-width: 500px; /* Responsive max width */
+        }
+
+        .header-controls {
+            display: flex; justify-content: space-between; align-items: center;
+            width: 100%; margin-bottom: 15px; gap: 10px;
+        }
+
+        select {
+            font-family: 'Nunito', sans-serif; padding: 8px 10px; 
+            font-size: clamp(14px, 4vw, 16px); font-weight: 800;
+            color: var(--text-main); border-radius: 12px; border: 2px solid var(--grid-line);
+            outline: none; cursor: pointer; box-shadow: 0 4px 0 var(--grid-line);
+            transition: all 0.1s;
+        }
+        select:active { transform: translateY(4px); box-shadow: 0 0 0 var(--grid-line); }
+
+        .timer {
+            font-size: clamp(16px, 4vw, 18px); font-weight: 800; color: var(--primary-color);
+            background: #EEECFF; padding: 8px 14px; border-radius: 14px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* 1-9 Tracker */
+        .tracker-container {
+            display: flex; gap: clamp(3px, 1.5vw, 6px); margin-bottom: 15px; justify-content: center; width: 100%;
+        }
+        .tracker-pill {
+            width: clamp(28px, 8vw, 38px); height: clamp(28px, 8vw, 38px); border-radius: 10px;
+            background: var(--surface-color); border: 2px solid var(--grid-line);
+            display: flex; align-items: center; justify-content: center;
+            font-size: clamp(14px, 4vw, 18px); font-weight: 900; color: var(--text-light);
+            transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .tracker-pill.completed {
+            background: var(--completed-bg); color: var(--completed-num); border-color: #BEE0FF;
+            text-decoration: line-through; text-decoration-thickness: 3px;
+            transform: scale(0.9); opacity: 0.8;
+        }
+
+        /* Notes Toolbar */
+        .toolbar {
+            display: flex; justify-content: center; width: 100%; margin-bottom: 15px;
+        }
+        .btn-notes {
+            padding: 8px 20px; font-size: clamp(14px, 4vw, 15px); font-family: 'Nunito', sans-serif; font-weight: 800;
+            cursor: pointer; border-radius: 14px; transition: all 0.15s; border: none;
+            display: flex; align-items: center; gap: 6px;
+        }
+        .btn-notes.off { background: var(--surface-color); color: var(--text-light); border: 2px solid var(--grid-line); box-shadow: 0 4px 0 var(--grid-line); }
+        .btn-notes.on { background: #2ECC71; color: white; border: 2px solid #2ECC71; box-shadow: 0 4px 0 #27AE60; transform: translateY(2px); }
+
+        /* Responsive Board Structure */
+        .sudoku-board {
+            display: grid; 
+            grid-template-columns: repeat(9, 1fr); /* Responsive columns */
+            grid-template-rows: repeat(9, 1fr);    /* Responsive rows */
+            gap: 1px; background-color: var(--grid-line);
+            border: 3px solid var(--grid-thick); border-radius: 10px; margin-bottom: 20px; 
+            overflow: hidden;
+            width: 100%; 
+            aspect-ratio: 1 / 1; /* Keep it perfectly square on any screen */
+            max-width: 450px;
+        }
+
+        .cell-wrapper {
+            position: relative; width: 100%; height: 100%;
+            background-color: var(--surface-color);
+            transition: background-color 0.2s;
+        }
+        .cell-wrapper:nth-child(3n) { border-right: 2px solid var(--grid-thick); }
+        .cell-wrapper:nth-child(9n) { border-right: none; }
+        .sudoku-board > .cell-wrapper:nth-child(n+19):nth-child(-n+27),
+        .sudoku-board > .cell-wrapper:nth-child(n+46):nth-child(-n+54) { border-bottom: 2px solid var(--grid-thick); }
+
+        .cell-input {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: clamp(16px, 6vw, 26px);
+            font-family: 'Nunito', sans-serif; font-weight: 700;
+            color: var(--primary-color); cursor: pointer;
+            -webkit-user-select: none; user-select: none;
+        }
+        .cell-input.initial { font-weight: 800; color: var(--text-main); cursor: default; }
+        .cell-wrapper.selected-cell { box-shadow: inset 0 0 0 3px var(--primary-color); z-index: 1; }
+        
+        .cell-wrapper.completed-group { background-color: var(--completed-bg) !important; }
+        .cell-input.completed-number {
+            color: var(--completed-num) !important; font-weight: 900 !important;
+            transform: scale(1.05); text-shadow: 0 2px 5px rgba(0, 122, 255, 0.25);
+        }
+
+        @keyframes errorFlash {
+            0%, 100% { transform: translateX(0); background-color: var(--error-bg); }
+            25% { transform: translateX(-3px); } 75% { transform: translateX(3px); }
+        }
+        .cell-wrapper.error { animation: errorFlash 0.3s ease; background-color: var(--error-bg) !important; }
+        .cell-input.error-text { color: var(--error-text) !important; }
+
+        /* Notes Layer */
+        .notes-grid {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr);
+            pointer-events: none; padding: 1px;
+        }
+        .notes-grid span {
+            display: flex; align-items: center; justify-content: center;
+            font-size: clamp(8px, 2.5vw, 11px); font-weight: 800; color: #95A5A6; opacity: 0;
+        }
+        .notes-grid span.visible { opacity: 1; }
+
+        /* Main Button & Message */
+        button.btn-primary {
+            width: 100%; padding: 14px 20px; font-size: clamp(16px, 5vw, 18px); font-family: 'Nunito', sans-serif; font-weight: 800;
+            cursor: pointer; border: none; border-radius: 16px; color: white;
+            background-color: var(--primary-color); box-shadow: 0 6px 0 var(--primary-shadow); transition: all 0.1s;
+        }
+        button.btn-primary:active { transform: translateY(6px); box-shadow: 0 0 0 var(--primary-shadow); }
+        #message { font-size: clamp(16px, 4.5vw, 18px); font-weight: 900; height: 24px; margin-top: 15px; text-align: center; }
+
+        /* On-screen Numpad */
+        .numpad {
+            display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px;
+            width: 100%; margin-bottom: 20px;
+        }
+        .numpad-btn {
+            aspect-ratio: 1 / 1; background: var(--surface-color);
+            border: 2px solid var(--grid-line); box-shadow: 0 4px 0 var(--grid-line);
+            border-radius: 14px; font-family: 'Nunito', sans-serif;
+            font-size: clamp(18px, 6vw, 26px); font-weight: 800;
+            color: var(--primary-color); cursor: pointer; padding: 0;
+            display: flex; align-items: center; justify-content: center;
+            transition: transform 0.08s, box-shadow 0.08s;
+        }
+        .numpad-btn:active { transform: translateY(4px); box-shadow: 0 0 0 var(--grid-line); }
+        .numpad-btn.delete { color: var(--error-text); }
+        .numpad-btn.exhausted { opacity: 0.35; pointer-events: none; }
+
+        /* Leaderboard Mobile Friendly */
+        .leaderboard-container { 
+            width: 100%; max-width: 500px; background: var(--surface-color); 
+            padding: 20px; border-radius: 20px; border: 2px solid #E5E5E5; box-shadow: 0 6px 0 #E5E5E5; 
+        }
+        .leaderboard-container h2 { margin-top: 0; font-size: 18px; text-align: center; color: var(--text-light); border-bottom: 2px solid var(--grid-line); padding-bottom: 10px; margin-bottom: 15px;}
+        .leaderboard { display: flex; justify-content: space-between; gap: 8px; }
+        .rank-column { flex: 1; text-align: center; overflow: hidden; }
+        .rank-column h3 { font-size: clamp(13px, 3.5vw, 15px); color: #888; margin-bottom: 8px; }
+        .rank-list { list-style: none; padding: 0; margin: 0; font-size: clamp(12px, 3vw, 14px); font-weight: 700; color: var(--text-main); }
+        .rank-list li { margin-bottom: 5px; padding: 4px; background: var(--bg-color); border-radius: 6px; white-space: nowrap; }
+        .rank-list li:first-child { color: var(--completed-num); background: var(--completed-bg); font-weight: 900; }
+    </style>
+</head>
+<body>
+
+    <h1>Alex Sudoku</h1>
+    
+    <div class="game-container">
+        <div class="header-controls">
+            <select id="difficulty" onchange="initGame()">
+                <option value="easy">🐣 Easy</option>
+                <option value="medium" selected>🦊 Medium</option>
+                <option value="hard">🦉 Hard</option>
+            </select>
+            <div class="timer" id="timer">00:00</div>
+        </div>
+
+        <div class="tracker-container" id="tracker-container"></div>
+
+        <div class="toolbar" id="toolbar" style="display: none;">
+            <button id="btn-notes" class="btn-notes off" onclick="toggleNotes()">
+                📝 Notes: OFF
+            </button>
+        </div>
+
+        <div class="sudoku-board" id="board"></div>
+
+        <div class="numpad" id="numpad"></div>
+
+        <button class="btn-primary" onclick="initGame()">New Game</button>
+        <div id="message"></div>
+    </div>
+
+    <div class="leaderboard-container">
+        <h2>🏆 Leaderboard</h2>
+        <div class="leaderboard">
+            <div class="rank-column"><h3>Easy</h3><ul class="rank-list" id="rank-easy"></ul></div>
+            <div class="rank-column"><h3>Medium</h3><ul class="rank-list" id="rank-medium"></ul></div>
+            <div class="rank-column"><h3>Hard</h3><ul class="rank-list" id="rank-hard"></ul></div>
+        </div>
+    </div>
+
+    <script>
+        const boardElement = document.getElementById('board');
+        const messageElement = document.getElementById('message');
+        const timerElement = document.getElementById('timer');
+        const trackerContainer = document.getElementById('tracker-container');
+        const toolbar = document.getElementById('toolbar');
+        const btnNotes = document.getElementById('btn-notes');
+        const numpadElement = document.getElementById('numpad');
+
+        let solution = [];
+        let gameState = [];
+        let isNotesMode = false;
+        let timerInterval = null;
+        let secondsElapsed = 0;
+        let gameWon = false;
+        let selectedCell = null; // { r, c }
+
+        const diffSettings = { easy: 30, medium: 45, hard: 58 };
+
+        function initTrackerUI() {
+            trackerContainer.innerHTML = '';
+            for (let i = 1; i <= 9; i++) {
+                const pill = document.createElement('div');
+                pill.className = 'tracker-pill'; pill.id = `tracker-${i}`; pill.textContent = i;
+                trackerContainer.appendChild(pill);
+            }
+        }
+        initTrackerUI();
+
+        function toggleNotes() {
+            isNotesMode = !isNotesMode;
+            btnNotes.className = `btn-notes ${isNotesMode ? 'on' : 'off'}`;
+            btnNotes.textContent = isNotesMode ? '✏️ Notes: ON' : '📝 Notes: OFF';
+        }
+
+        function shuffle(arr) { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; }
+        function isValid(board, r, c, num) {
+            for (let i = 0; i < 9; i++) if (board[r][i] === num || board[i][c] === num) return false;
+            let sr = Math.floor(r / 3) * 3, sc = Math.floor(c / 3) * 3;
+            for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) if (board[sr + i][sc + j] === num) return false;
+            return true;
+        }
+        function solveSudoku(board) {
+            for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) if (board[r][c] === 0) {
+                for (let num of shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9])) {
+                    if (isValid(board, r, c, num)) { board[r][c] = num; if (solveSudoku(board)) return true; board[r][c] = 0; }
+                } return false;
+            } return true;
+        }
+
+        // Count solutions up to `limit` (early-terminates). Mutates then restores `board`.
+        function countSolutions(board, found, limit) {
+            if (found.count >= limit) return;
+            for (let r = 0; r < 9; r++) {
+                for (let c = 0; c < 9; c++) {
+                    if (board[r][c] === 0) {
+                        for (let num = 1; num <= 9; num++) {
+                            if (isValid(board, r, c, num)) {
+                                board[r][c] = num;
+                                countSolutions(board, found, limit);
+                                board[r][c] = 0;
+                                if (found.count >= limit) return;
+                            }
+                        }
+                        return;
+                    }
+                }
+            }
+            found.count++;
+        }
+
+        function clearRelatedNotes(r, c, num) {
+            for (let i = 0; i < 9; i++) {
+                gameState[r][i].notes.delete(num);
+                gameState[i][c].notes.delete(num);
+            }
+            let sr = Math.floor(r / 3) * 3, sc = Math.floor(c / 3) * 3;
+            for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) gameState[sr + i][sc + j].notes.delete(num);
+        }
+
+        function clearSelection() {
+            if (!selectedCell) return;
+            const prev = document.getElementById(`wrapper-${selectedCell.r}-${selectedCell.c}`);
+            if (prev) prev.classList.remove('selected-cell');
+            selectedCell = null;
+        }
+
+        function selectCell(r, c) {
+            if (gameWon) return;
+            clearSelection();
+            selectedCell = { r, c };
+            const wrapper = document.getElementById(`wrapper-${r}-${c}`);
+            if (wrapper) wrapper.classList.add('selected-cell');
+        }
+
+        // num: 1-9 to fill/toggle note, 0 to delete
+        function applyToCell(r, c, num) {
+            const state = gameState[r][c];
+            if (state.isInitial || gameWon) return;
+            const wrapper = document.getElementById(`wrapper-${r}-${c}`);
+
+            if (num === 0) {
+                if (state.val !== 0) state.val = 0;
+                else state.notes.clear();
+            } else if (isNotesMode) {
+                if (state.notes.has(num)) state.notes.delete(num);
+                else state.notes.add(num);
+            } else {
+                state.val = num;
+                state.notes.clear();
+                if (num !== solution[r][c]) {
+                    wrapper.classList.remove('error'); void wrapper.offsetWidth; wrapper.classList.add('error');
+                } else {
+                    clearRelatedNotes(r, c, num);
+                }
+            }
+            updateBoardVisuals();
+        }
+
+        function buildNumpad() {
+            numpadElement.innerHTML = '';
+            for (let i = 1; i <= 9; i++) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'numpad-btn';
+                btn.id = `numpad-${i}`;
+                btn.textContent = i;
+                btn.addEventListener('click', () => {
+                    if (selectedCell) applyToCell(selectedCell.r, selectedCell.c, i);
+                });
+                numpadElement.appendChild(btn);
+            }
+            const del = document.createElement('button');
+            del.type = 'button';
+            del.className = 'numpad-btn delete';
+            del.id = 'numpad-del';
+            del.textContent = '⌫';
+            del.setAttribute('aria-label', 'Delete');
+            del.addEventListener('click', () => {
+                if (selectedCell) applyToCell(selectedCell.r, selectedCell.c, 0);
+            });
+            numpadElement.appendChild(del);
+        }
+        buildNumpad();
+
+        function updateBoardVisuals() {
+            let rowCorrect = new Array(9).fill(0), colCorrect = new Array(9).fill(0), boxCorrect = new Array(9).fill(0);
+            let numCounts = {1:0, 2:0, 3:0, 4:0, 5:0, 6:0, 7:0, 8:0, 9:0};
+            let totalCorrect = 0;
+
+            for (let r = 0; r < 9; r++) {
+                for (let c = 0; c < 9; c++) {
+                    let val = gameState[r][c].val;
+                    if (val !== 0 && val === solution[r][c]) {
+                        let b = Math.floor(r / 3) * 3 + Math.floor(c / 3);
+                        rowCorrect[r]++; colCorrect[c]++; boxCorrect[b]++;
+                        numCounts[val]++; totalCorrect++;
+                    }
+                }
+            }
+
+            for (let r = 0; r < 9; r++) {
+                for (let c = 0; c < 9; c++) {
+                    const state = gameState[r][c];
+                    const wrapper = document.getElementById(`wrapper-${r}-${c}`);
+                    const cell = document.getElementById(`cell-${r}-${c}`);
+                    const notesSpans = wrapper.querySelectorAll('.notes-grid span');
+                    let b = Math.floor(r / 3) * 3 + Math.floor(c / 3);
+
+                    cell.textContent = state.val === 0 ? '' : state.val;
+                    wrapper.classList.remove('completed-group', 'error');
+                    cell.classList.remove('completed-number', 'error-text');
+
+                    if (state.val === 0) {
+                        notesSpans.forEach((span, i) => {
+                            if (state.notes.has(i + 1)) span.classList.add('visible');
+                            else span.classList.remove('visible');
+                        });
+                    } else {
+                        notesSpans.forEach(span => span.classList.remove('visible'));
+
+                        if (!state.isInitial && state.val !== solution[r][c]) {
+                            wrapper.classList.add('error'); cell.classList.add('error-text');
+                        }
+                        if (state.val === solution[r][c] && numCounts[state.val] === 9) {
+                            cell.classList.add('completed-number');
+                        }
+                    }
+
+                    if (rowCorrect[r] === 9 || colCorrect[c] === 9 || boxCorrect[b] === 9) {
+                        wrapper.classList.add('completed-group');
+                    }
+                }
+            }
+
+            for (let i = 1; i <= 9; i++) {
+                const pill = document.getElementById(`tracker-${i}`);
+                if (numCounts[i] === 9) pill.classList.add('completed');
+                else pill.classList.remove('completed');
+            }
+
+            // Dim numpad buttons whose digit is fully placed
+            for (let i = 1; i <= 9; i++) {
+                const btn = document.getElementById(`numpad-${i}`);
+                if (btn) btn.classList.toggle('exhausted', numCounts[i] === 9);
+            }
+
+            if (totalCorrect === 81 && !gameWon) {
+                gameWon = true; stopTimer();
+                clearSelection();
+                messageElement.textContent = `🎉 Solved in ${formatTime(secondsElapsed)}!`;
+                messageElement.style.color = 'var(--completed-num)';
+                saveRecord(document.getElementById('difficulty').value, secondsElapsed);
+            } else if (!gameWon) {
+                messageElement.textContent = '';
+            }
+        }
+
+        function initGame() {
+            gameWon = false; messageElement.textContent = ''; boardElement.innerHTML = '';
+            clearSelection();
+            const difficulty = document.getElementById('difficulty').value;
+            let cellsToRemove = diffSettings[difficulty];
+
+            if (difficulty === 'easy') {
+                toolbar.style.display = 'none'; isNotesMode = false;
+            } else {
+                toolbar.style.display = 'flex'; isNotesMode = false;
+            }
+            btnNotes.className = `btn-notes off`; btnNotes.textContent = '📝 Notes: OFF';
+
+            solution = Array.from({ length: 9 }, () => Array(9).fill(0));
+            solveSudoku(solution);
+            let puzzle = solution.map(row => [...row]);
+            // Remove cells one by one in random order, but only if uniqueness is preserved.
+            // If we can't reach `cellsToRemove`, we settle for the highest count that stays unique.
+            let positions = shuffle(Array.from({length: 81}, (_, i) => i));
+            let removed = 0;
+            for (let pos of positions) {
+                if (removed >= cellsToRemove) break;
+                let r = Math.floor(pos / 9), c = pos % 9;
+                if (puzzle[r][c] === 0) continue;
+                let backup = puzzle[r][c];
+                puzzle[r][c] = 0;
+                let found = { count: 0 };
+                countSolutions(puzzle, found, 2);
+                if (found.count !== 1) puzzle[r][c] = backup;
+                else removed++;
+            }
+
+            gameState = [];
+            for (let r = 0; r < 9; r++) {
+                gameState[r] = [];
+                for (let c = 0; c < 9; c++) {
+                    let isInit = puzzle[r][c] !== 0;
+                    gameState[r][c] = { val: puzzle[r][c], notes: new Set(), isInitial: isInit };
+
+                    const wrapper = document.createElement('div');
+                    wrapper.className = 'cell-wrapper';
+                    wrapper.id = `wrapper-${r}-${c}`;
+
+                    const notesGrid = document.createElement('div');
+                    notesGrid.className = 'notes-grid';
+                    for (let i = 1; i <= 9; i++) {
+                        const span = document.createElement('span'); span.textContent = i;
+                        notesGrid.appendChild(span);
+                    }
+
+                    const cell = document.createElement('div');
+                    cell.className = 'cell-input' + (isInit ? ' initial' : '');
+                    cell.id = `cell-${r}-${c}`;
+                    cell.addEventListener('click', () => selectCell(r, c));
+
+                    wrapper.appendChild(notesGrid); wrapper.appendChild(cell);
+                    boardElement.appendChild(wrapper);
+                }
+            }
+            updateBoardVisuals(); startTimer(); renderLeaderboard();
+        }
+
+        function formatTime(sec) { const m = String(Math.floor(sec / 60)).padStart(2, '0'); const s = String(sec % 60).padStart(2, '0'); return `${m}:${s}`; }
+        function startTimer() { clearInterval(timerInterval); secondsElapsed = 0; timerElement.textContent = "00:00"; timerInterval = setInterval(() => { timerElement.textContent = formatTime(++secondsElapsed); }, 1000); }
+        function stopTimer() { clearInterval(timerInterval); }
+        const KEY = 'sudoku_duo_v4';
+        function getLeaderboard() { return JSON.parse(localStorage.getItem(KEY)) || { easy: [], medium: [], hard: [] }; }
+        function saveRecord(diff, time) { const b = getLeaderboard(); b[diff].push(time); b[diff].sort((a,b)=>a-b); b[diff] = b[diff].slice(0,5); localStorage.setItem(KEY, JSON.stringify(b)); renderLeaderboard(); }
+        function renderLeaderboard() {
+            const b = getLeaderboard();
+            ['easy','medium','hard'].forEach(d => {
+                const list = document.getElementById(`rank-${d}`); list.innerHTML = '';
+                if (b[d].length===0) list.innerHTML = '<li style="color:#AFAFAF;background:none">No records</li>';
+                else b[d].forEach((t,i) => { const li = document.createElement('li'); li.textContent = `${i+1}. ${formatTime(t)}`; list.appendChild(li); });
+            });
+        }
+
+        // Desktop keyboard support: 1-9 fills, Backspace/Delete/0 clears.
+        document.addEventListener('keydown', (e) => {
+            if (!selectedCell || gameWon) return;
+            if (e.key >= '1' && e.key <= '9') {
+                e.preventDefault();
+                applyToCell(selectedCell.r, selectedCell.c, parseInt(e.key));
+            } else if (e.key === 'Backspace' || e.key === 'Delete' || e.key === '0') {
+                e.preventDefault();
+                applyToCell(selectedCell.r, selectedCell.c, 0);
+            }
+        });
+
+        window.onload = () => { renderLeaderboard(); initGame(); };
+    </script>
+</body>
+</html>
