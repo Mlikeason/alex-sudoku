@@ -1,0 +1,79 @@
+name: AlexSudoku
+options:
+  deploymentTarget:
+    iOS: "17.0"
+settings:
+  base:
+    DEVELOPMENT_TEAM: KW9NTQUH4T
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.8.1"
+    CURRENT_PROJECT_VERSION: 13
+targets:
+  AlexSudoku:
+    type: application
+    platform: iOS
+    sources: [AlexSudoku]
+    dependencies:
+      - target: AlexSudokuWidget
+        embed: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mlikeason.AlexSudoku
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_ENTITLEMENTS: AlexSudoku/AlexSudoku.entitlements
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Sudoku Duo
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.puzzle-games
+        INFOPLIST_KEY_UILaunchStoryboardName: LaunchScreen
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+  AlexSudokuWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: AlexSudokuWidget
+      - path: AlexSudoku/SharedSync.swift
+      - path: AlexSudoku/Localizable.xcstrings
+    info:
+      path: AlexSudokuWidget/Info.plist
+      properties:
+        CFBundleDisplayName: Sudoku Duo
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mlikeason.AlexSudoku.Widget
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_ENTITLEMENTS: AlexSudokuWidget/AlexSudokuWidget.entitlements
+        SKIP_INSTALL: YES
+  AlexSudokuTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [UnitTests]
+    dependencies:
+      - target: AlexSudoku
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mlikeason.AlexSudoku.Tests
+        GENERATE_INFOPLIST_FILE: YES
+  AlexSudokuUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: AlexSudoku
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mlikeason.AlexSudoku.UITests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  AlexSudoku:
+    build:
+      targets:
+        AlexSudoku: all
+    test:
+      targets: [AlexSudokuTests, AlexSudokuUITests]
